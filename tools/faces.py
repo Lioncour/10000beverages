@@ -455,6 +455,11 @@ def apply(labels, action: dict) -> None:
     name = " ".join(str(action.get("name", "")).split())[:60]
     if name == IGNORE:
         raise ValueError("that name is taken")
+    # "tore" and "TORE" are the person already called "Tore": one spelling per name.
+    known = {existing.casefold(): existing for existing in labels["people"]}
+    spelled = lambda text: known.get(text.casefold(), text)
+    if kind in ("name", "reject"):
+        name = spelled(name)
     if kind == "name":
         if not name or not ids:
             raise ValueError("a name and faces are needed")
@@ -489,6 +494,8 @@ def apply(labels, action: dict) -> None:
             if flag in action:
                 info[flag] = bool(action[flag])
         new = " ".join(str(action.get("rename", "")).split())[:60]
+        if new.casefold() != name.casefold():   # another person's name: merge under their spelling
+            new = spelled(new)
         if new and new != name and new != IGNORE:
             labels["people"].setdefault(new, info)
             del labels["people"][name]
