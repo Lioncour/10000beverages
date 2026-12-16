@@ -79,3 +79,6 @@ Then commit `public/people.json` and `public/people/` and push.
   "Skjul på nettsiden". The site is public: use first names or nicknames.
 - New faces that look like someone already named are counted for that person
   (dashed frame on the review page); click one to say it is somebody else.
+- The review page starts with a task list: names that look like one person, a
+  person named twice in one picture, doubtful faces, suggestions to answer yes or
+  no, and the groups and single faces still without a name.
