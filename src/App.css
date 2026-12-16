@@ -240,60 +240,104 @@
   opacity: 0.85;
 }
 
-/* Who the drinks were with (public/people.json, written by tools/faces.py) */
-.people {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 4px 0 12px;
-  scrollbar-width: thin;
+/* Who the drinks were with (public/people.json, written by tools/faces.py):
+   the eight squares at the top right of the grid, two rows of four. */
+.top-people {
+  display: contents;
 }
 
-.people-title {
-  flex: none;
-  font-family: monospace;
-  color: #333;
-  margin-right: 6px;
-}
-
-.person {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px 4px 4px;
-  border: 1px solid #ddd;
-  border-radius: 999px;
-  background: #fff;
-  color: #1a1a1a;
+.person-tile {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: #1a1a1a;
+  color: white;
   font: inherit;
   cursor: pointer;
+  container-type: inline-size;
 }
 
-.person:hover {
-  border-color: #999;
-}
-
-.person.selected {
-  background: #1a1a1a;
-  border-color: #1a1a1a;
-  color: #fff;
-}
-
-.person img {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
+.person-tile img {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  background: #eee;
+  display: block;
+  transition: transform 0.4s ease;
 }
 
+.person-tile:hover img {
+  transform: scale(1.06);
+}
+
+.person-tile::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 0 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+}
+
+.person-tile.selected::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 4px solid #1a1a1a;
+  box-shadow: inset 0 0 0 3px #fff;
+  z-index: 3;
+}
+
+.person-rank,
+.person-name,
 .person-count {
-  font-weight: bold;
+  position: absolute;
+  z-index: 2;
+  font-size: clamp(11px, 9cqw, 1.2em);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
 .person-rank {
-  opacity: 0.5;
+  top: 6%;
+  left: 6%;
   font-family: monospace;
+  opacity: 0.85;
+}
+
+.person-name {
+  left: 6%;
+  bottom: 6%;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person-count {
+  right: 6%;
+  bottom: 6%;
+  font-weight: bold;
+}
+
+/* Five columns or more: the squares take the four rightmost columns of rows 1 and 2,
+   and the beverages flow around them. */
+@media (min-width: 1110px) {
+  .person-tile {
+    grid-column-start: var(--column);
+    grid-row-start: var(--row);
+  }
+}
+
+/* Narrower: one block of four by two above the beverages, after the counter. */
+@media (max-width: 1109.98px) {
+  /* the beverages fill the row beside the counter instead of leaving it empty */
+  .image-grid {
+    grid-auto-flow: dense;
+  }
+
+  .top-people {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    grid-column: 1 / -1;
+  }
 }

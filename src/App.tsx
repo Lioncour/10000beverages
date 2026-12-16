@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchImages } from './services/drive'
 import { fetchPeople, Person } from './services/people'
 import ImageItem, { Image } from './components/ImageItem'
 import { updateFavicon } from '../public/favicon'
 import './App.css'
+
+const TOP_PEOPLE = 8
 
 // DD.MM.YYYY → a number that sorts by date
 function dayNumber(date: string): number {
@@ -76,25 +78,6 @@ function App() {
 
   return (
     <div className="container">
-      {ranking.length > 0 && (
-        <div className="people">
-          <span className="people-title">Most drinks with</span>
-          {ranking.map((p, index) => (
-            <button
-              key={p.name}
-              className={`person ${p.name === selectedPerson ? 'selected' : ''}`}
-              onClick={() => setSelectedPerson(p.name === selectedPerson ? null : p.name)}
-              title={p.name === selectedPerson ? 'Show all beverages' : `Show the ${p.count} with ${p.name}`}
-            >
-              <img src={`${import.meta.env.BASE_URL}${p.face}`} alt="" loading="lazy" />
-              <span className="person-rank">{index + 1}</span>
-              <span>{p.name}</span>
-              <span className="person-count">{p.count}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
       <div className="image-grid">
         <div className="counter-container">
           <div className="counter">
@@ -103,6 +86,23 @@ function App() {
             <span className="label">{person ? `with ${person.name}` : 'beverages'}</span>
           </div>
         </div>
+        {/* Most drinks with: the eight squares at the top right, two rows of four */}
+        {ranking.length > 0 && <div className="top-people">
+          {ranking.slice(0, TOP_PEOPLE).map((p, index) => (
+            <button
+              key={p.name}
+              className={`person-tile ${p.name === selectedPerson ? 'selected' : ''}`}
+              style={{ '--column': index % 4 - 5, '--row': Math.floor(index / 4) + 1 } as React.CSSProperties}
+              onClick={() => setSelectedPerson(p.name === selectedPerson ? null : p.name)}
+              title={p.name === selectedPerson ? 'Show all beverages' : `Show the ${p.count} with ${p.name}`}
+            >
+              <img src={`${import.meta.env.BASE_URL}${p.face}`} alt="" />
+              <span className="person-rank">{index + 1}</span>
+              <span className="person-name">{p.name}</span>
+              <span className="person-count">{p.count}</span>
+            </button>
+          ))}
+        </div>}
         {shown.map(image => (
           <ImageItem key={image.id} image={image} onClick={setSelectedImage} />
         ))}
