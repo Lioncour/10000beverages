@@ -241,9 +241,26 @@
 }
 
 /* Who the drinks were with (public/people.json, written by tools/faces.py):
-   the eight squares at the top right of the grid, two rows of four. */
+   a dark panel like the counter, with a heading and the top eight in two rows of four. */
 .top-people {
-  display: contents;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding: 10px;
+  background: #1a1a1a;
+  color: white;
+}
+
+.top-people-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 2px 2px 4px;
+  font-size: 0.85em;
+  font-weight: normal;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.8;
 }
 
 .person-tile {
@@ -252,7 +269,7 @@
   overflow: hidden;
   padding: 0;
   border: 0;
-  background: #1a1a1a;
+  background: #000;
   color: white;
   font: inherit;
   cursor: pointer;
@@ -260,10 +277,11 @@
 }
 
 .person-tile img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
   transition: transform 0.4s ease;
 }
 
@@ -282,8 +300,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  border: 4px solid #1a1a1a;
-  box-shadow: inset 0 0 0 3px #fff;
+  border: 3px solid #fff;
   z-index: 3;
 }
 
@@ -318,26 +335,27 @@
   font-weight: bold;
 }
 
-/* Five columns or more: the squares take the four rightmost columns of rows 1 and 2,
-   and the beverages flow around them. */
+/* Five columns or more: the panel takes the four rightmost columns of rows 1 and 2,
+   exactly, and the beverages flow around it. The squares inside give up a little
+   height to the heading and the frame. */
 @media (min-width: 1110px) {
+  .top-people {
+    grid-column: -5 / -1;
+    grid-row: 1 / 3;
+    grid-template-rows: auto 1fr 1fr;
+    min-height: 0;
+  }
+
   .person-tile {
-    grid-column-start: var(--column);
-    grid-row-start: var(--row);
+    aspect-ratio: auto;
+    min-height: 0;
   }
 }
 
-/* Narrower: one block of four by two above the beverages, after the counter. */
+/* Narrower: the panel is a row of its own after the counter's row, and the
+   beverages fill the row beside the counter instead of leaving it empty. */
 @media (max-width: 1109.98px) {
-  /* the beverages fill the row beside the counter instead of leaving it empty */
   .image-grid {
     grid-auto-flow: dense;
-  }
-
-  .top-people {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-    grid-column: 1 / -1;
   }
 }

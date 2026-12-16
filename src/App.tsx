@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchImages } from './services/drive'
 import { fetchPeople, Person } from './services/people'
 import ImageItem, { Image } from './components/ImageItem'
@@ -86,13 +86,13 @@ function App() {
             <span className="label">{person ? `with ${person.name}` : 'beverages'}</span>
           </div>
         </div>
-        {/* Most drinks with: the eight squares at the top right, two rows of four */}
+        {/* Most drinks with: a framed panel at the top right, two rows of four */}
         {ranking.length > 0 && <div className="top-people">
+          <h2 className="top-people-title">Most drinks with</h2>
           {ranking.slice(0, TOP_PEOPLE).map((p, index) => (
             <button
               key={p.name}
               className={`person-tile ${p.name === selectedPerson ? 'selected' : ''}`}
-              style={{ '--column': index % 4 - 5, '--row': Math.floor(index / 4) + 1 } as React.CSSProperties}
               onClick={() => setSelectedPerson(p.name === selectedPerson ? null : p.name)}
               title={p.name === selectedPerson ? 'Show all beverages' : `Show the ${p.count} with ${p.name}`}
             >
