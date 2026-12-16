@@ -2,122 +2,128 @@
   max-width: 100%;
   margin: 0;
   padding: 10px;
+  padding-top: 60px;
+  position: relative;
 }
 
 .image-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
-  background: none;
-  padding: 0;
+  padding: 10px;
 }
 
-.image-container {
+.image-container,
+.counter-container {
   position: relative;
-  aspect-ratio: 1;
+  width: 100%;
+  padding-top: 100%; /* Creates a square aspect ratio based on width */
+  height: 0; /* Crucial for padding-top trick */
   overflow: hidden;
-  cursor: pointer;
-  transform-style: preserve-3d;
-  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-  background: #333;
-  border: 1px solid #666;
-}
-
-.image-container::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(
-    45deg,
-    rgba(0, 0, 0, 0.8) 0%,
-    rgba(0, 0, 0, 0) 40%,
-    rgba(0, 0, 0, 0) 60%,
-    rgba(0, 0, 0, 0.8) 100%
-  );
-  opacity: 0;
-  z-index: 1;
-  transition: opacity 0.8s ease, transform 0.8s ease;
-  transform: scale(1.2);
+  background-color: #222; /* Default background */
+  border-radius: 4px; /* Optional */
+  box-sizing: border-box; /* Ensure padding/border are included */
 }
 
 .image-container img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-  backface-visibility: hidden;
-  opacity: 1;
-}
-
-.image-container:hover {
-  transform: perspective(1000px) rotateX(2deg) rotateY(2deg) scale3d(1.02, 1.02, 1.02);
-}
-
-.image-container:hover::before {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.image-container:hover img {
-  transform: scale(1.1);
-  filter: saturate(1.2) contrast(1.1);
-}
-
-.image-info {
   position: absolute;
+  top: 0;
   left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 10px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
-  color: white;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  display: flex;
-  justify-content: space-between;
-}
-
-.image-container:hover .image-info {
-  opacity: 1;
-}
-
-.image-name {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  color: white;
-  font-size: 1.2em;
-  text-align: center;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
-}
-
-.image-container:hover .image-name {
-  opacity: 1;
+  width: 100%;
+  height: 100%; /* Fill the container defined by padding-top */
+  object-fit: cover;
+  display: block; /* Ensure it tries to display by default */
 }
 
 .image-number {
   position: absolute;
-  bottom: 10px;
-  right: 10px;
-  background: rgba(0, 0, 0, 0.6);
+  bottom: 5px;
+  right: 5px;
+  background-color: rgba(0, 0, 0, 0.6);
   color: white;
-  padding: 5px 10px;
-  border-radius: 4px;
-  font-size: 1.2em;
-  z-index: 2;
-  transition: transform 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-  transform: translateZ(20px);
-  backdrop-filter: blur(4px);
+  padding: 2px 6px;
+  font-size: 0.8em;
+  border-radius: 3px;
 }
 
-.image-container:hover .image-number {
-  transform: translateZ(30px);
+/* Styles for Face Squares in the Grid */
+.face-grid-item {
+  cursor: pointer;
+  transition: transform 0.2s ease-in-out;
+  /* Inherits background, size etc from .image-container */
+}
+
+.face-grid-item:hover {
+   transform: scale(1.05);
+}
+
+/* Make the crop area absolute within the container */
+.face-image-crop-grid {
+  position: absolute;
+  /* Center the element */
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  /* Make it fill the container's dimensions */
+  width: 100%;
+  height: 100%;
+  /* Style it */
+  background-color: #eee; /* Placeholder color */
+  border-radius: 50%; /* Make it circular */
+  overflow: hidden; /* Clip the background image */
+  /* Remove padding-top hack from here */
+}
+
+/* Keep face count positioning relative to .image-container/.face-grid-item */
+.face-count-grid {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  background-color: rgba(0, 0, 0, 0.7);
+  color: white;
+  border-radius: 50%;
+  padding: 2px 6px;
+  font-size: 0.8em;
+  font-weight: bold;
+  line-height: 1;
+  z-index: 5; /* Ensure it's above the crop grid */
+}
+
+/* Styles for Placeholders/Error states in grid */
+.face-placeholder-grid,
+.face-error-grid {
+   /* Inherits .image-container styles (size, position) */
+   display: flex; /* Use flex to center content */
+   align-items: center;
+   justify-content: center;
+   text-align: center;
+   color: #888;
+   font-size: 0.9em;
+   cursor: default;
+   background-color: #282828; /* Darker placeholder background */
+}
+
+/* Specific style for completely empty placeholders */
+.face-placeholder-empty {
+   background-color: #282828; /* Or slightly different if needed */
+}
+.face-placeholder-empty p { /* Style the "No faces found" text */
+    padding: 5px;
+    color: #666;
+}
+
+.loading-spinner {
+  border: 4px solid #444; /* Adjusted colors */
+  border-top: 4px solid #888; /* Adjusted colors */
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
 .modal {
@@ -135,18 +141,24 @@
 }
 
 .modal-content {
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: auto;
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  max-width: 90vw;
+  max-height: 90vh;
+  overflow: hidden;
 }
 
 .modal-content img {
+  display: block;
+  width: auto;
+  height: auto;
   max-width: 100%;
-  max-height: 100%;
+  max-height: calc(90vh - 60px);
   object-fit: contain;
+  margin: 0 auto;
 }
 
 .modal-info {
@@ -160,6 +172,9 @@
   display: flex;
   justify-content: space-between;
   font-size: 1.2em;
+  text-align: center;
+  margin-top: 10px;
+  flex-shrink: 0;
 }
 
 /* Hipster loading animation */
@@ -172,14 +187,20 @@
 }
 
 /* Counter square styling */
-.counter-container {
-  aspect-ratio: 1;
-  background: #1a1a1a;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 1.2em;
+.counter-container .counter {
+   position: absolute;
+   top: 0;
+   left: 0;
+   width: 100%;
+   height: 100%; /* Fill the container */
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+   justify-content: center;
+   padding: 10px;
+   box-sizing: border-box; /* Already had this, which is good */
+   color: white; /* Moved color here */
+   font-size: 1.2em; /* Moved font-size here */
 }
 
 .counter {
@@ -199,4 +220,205 @@
   display: block;
   margin-top: 5px;
   opacity: 0.7;
+}
+
+.face-modal-content {
+  max-width: 500px;
+  max-height: none;
+  background: white;
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.face-modal-image {
+  width: 80vw;
+  height: 80vw;
+  max-width: 400px;
+  max-height: 400px;
+  border-radius: 50%;
+  overflow: hidden;
+  margin: 0 auto 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  position: relative;
+  flex-shrink: 0;
+  background-color: #222;
+}
+
+.face-image-crop-modal {
+   width: 100%;
+   height: 100%;
+   border-radius: 50%;
+}
+
+.face-modal-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.5);
+}
+
+/* Make sure the face thumbnails in the top bar also use the same zoom level */
+.face-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transform: scale(1.5);
+}
+
+/* Update modal info for faces */
+.face-modal-content .modal-info {
+  position: static;
+  background: none;
+  padding: 10px;
+  text-align: center;
+  color: #eee;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.face-modal-content .modal-name {
+  font-size: 1.4em;
+  font-weight: bold;
+}
+
+.face-modal-content .modal-count {
+  font-size: 1.2em;
+  opacity: 0.9;
+}
+
+/* Optional: Add ID display style */
+.face-modal-content .modal-face-id {
+  font-size: 0.8em;
+  opacity: 0.6;
+  word-break: break-all;
+  margin-top: 10px;
+}
+
+/* Modal Close Button Styles */
+.modal-close-button {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  background: rgba(50, 50, 50, 0.7);
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  width: 35px;
+  height: 35px;
+  font-size: 24px;
+  line-height: 33px;
+  text-align: center;
+  cursor: pointer;
+  z-index: 1010;
+  padding: 0;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+}
+
+.modal-close-button:hover {
+  background: rgba(0, 0, 0, 0.9);
+  transform: scale(1.1);
+}
+
+/* Adjust position slightly for the face modal if needed, */
+/* because its content has padding */
+.face-modal-content .modal-close-button {
+  top: 10px;
+  right: 10px;
+  background: rgba(100, 100, 100, 0.6);
+  color: #333;
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+.face-modal-content .modal-close-button:hover {
+   background: rgba(50, 50, 50, 0.8);
+   color: white;
+}
+
+/* Sign-in Prompt Styles */
+.sign-in-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 80vh;
+  text-align: center;
+}
+
+.button-signin {
+  background-color: #4285F4;
+  color: white;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 4px;
+  font-size: 1em;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+  margin-top: 20px;
+}
+
+.button-signin:hover {
+  background-color: #357ae8;
+}
+
+/* Sign Out Button Styles */
+.button-signout {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  background-color: #f44336;
+  color: white;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 4px;
+  font-size: 0.9em;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+  z-index: 10;
+}
+
+.button-signout:hover {
+  background-color: #d32f2f;
+}
+
+/* Error Message Styles */
+.error-message {
+  color: #d32f2f;
+  margin-top: 15px;
+  font-weight: bold;
+}
+
+/* Style for the container when image fails */
+.image-container.image-load-error img {
+  display: none;
+}
+
+.image-error-overlay {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  color: #888;
+  font-size: 0.9em;
+  text-align: center;
+  padding-top: 40%;
+  box-sizing: border-box;
+}
+
+.image-container.image-load-error .image-error-overlay {
+  display: block;
+}
+
+/* Ensure image number is still visible */
+.image-container.image-load-error .image-number {
+  z-index: 2;
 } 

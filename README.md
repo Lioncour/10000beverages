@@ -40,3 +40,26 @@ Contributions are welcome! If you have suggestions or improvements, please fork 
 ## License
 
 This project is open-sourced under the MIT license. Feel free to use it as you wish.
+
+## Setup
+
+1. Get API keys:
+   - Google Drive API key
+   - Google Vision API key
+
+2. Create `.env` file with:
+```
+VITE_GOOGLE_API_KEY=your_drive_api_key
+VITE_GOOGLE_DRIVE_FOLDER_ID=your_folder_id
+VITE_GOOGLE_VISION_API_KEY=your_vision_api_key
+```
+
+3. Install dependencies:
+```bash
+npm install
+```
+
+4. Run development server:
+```bash
+npm run dev
+```

@@ -2,13 +2,19 @@
   display: flex;
   gap: 20px;
   padding: 20px;
-  background: rgba(0, 0, 0, 0.8);
   margin-bottom: 20px;
   overflow-x: auto;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .face-stat {
   text-align: center;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+
+.face-stat:hover {
+  transform: scale(1.05);
 }
 
 .face-thumbnail {
@@ -17,15 +23,108 @@
   border-radius: 50%;
   overflow: hidden;
   margin-bottom: 5px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  position: relative;
 }
 
 .face-thumbnail img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
+  transform: scale(1.2);
+}
+
+.face-name {
+  color: #333;
+  font-size: 0.8em;
+  opacity: 0.8;
+  margin-bottom: 2px;
 }
 
 .face-count {
-  color: white;
+  color: #000;
   font-size: 1.2em;
-} 
+  font-weight: bold;
+}
+
+.face-placeholder + .face-count {
+  color: #666;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.face-placeholder {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.face-placeholder::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  animation: spin 1s linear infinite;
+}
+
+.face-stats-container {
+  padding: 15px;
+  background-color: #f0f0f0;
+  border-bottom: 1px solid #ccc;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.faces-list {
+  display: flex;
+  flex-wrap: wrap; /* Allow wrapping if many faces */
+  justify-content: center; /* Center faces horizontally */
+  gap: 15px; /* Spacing between face items */
+  margin-top: 10px;
+}
+
+.face-stat-item {
+  position: relative; /* Needed for positioning the count */
+  display: flex;
+  flex-direction: column; /* Stack image and count (optional) */
+  align-items: center;
+  cursor: help; /* Indicate title tooltip */
+}
+
+.face-image-crop {
+  width: 60px; /* Size of the circle */
+  height: 60px;
+  border-radius: 50%; /* Make it a circle */
+  background-color: #ddd; /* Placeholder background */
+  border: 2px solid #aaa;
+  overflow: hidden; /* Ensure background doesn't spill */
+  /* Background image, size, position set by inline style */
+}
+
+.face-count {
+  position: absolute; /* Position count over the image */
+  bottom: -2px; /* Adjust position */
+  right: -2px;  /* Adjust position */
+  background-color: rgba(0, 0, 0, 0.7); /* Semi-transparent background */
+  color: white;
+  font-size: 0.8em;
+  font-weight: bold;
+  padding: 2px 5px;
+  border-radius: 10px; /* Make the count badge circular/oval */
+  min-width: 18px; /* Ensure minimum width for single digits */
+  text-align: center;
+  line-height: 1;
+  border: 1px solid white;
+}
+
+/* Add styles for loading/error states if needed */ 
