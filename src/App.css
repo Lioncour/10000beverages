@@ -257,24 +257,37 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  padding: 0 2px 2px;
+  gap: 10px 14px;
+  padding: 0 6px 6px 2px;
 }
 
+/* Brutalist: square, heavy, black on white with a hard shadow, no easing */
 .top-people-button {
-  padding: 4px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 999px;
-  background: none;
-  color: white;
-  font: inherit;
-  font-size: 0.85em;
+  padding: 5px 10px;
+  border: 3px solid #fff;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  box-shadow: 4px 4px 0 #ff3b00;
   cursor: pointer;
 }
 
 .top-people-button:hover {
-  background: white;
-  color: #1a1a1a;
+  background: #ff3b00;
+  border-color: #ff3b00;
+  color: #000;
+  box-shadow: 4px 4px 0 #fff;
+}
+
+.top-people-button:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
 }
 
 /* The full list, over the page */
