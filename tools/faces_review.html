@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hvem er hvem – 10000 beverages</title>
+<style>
+  :root { color-scheme: dark; --bg: #121212; --card: #1d1d1f; --line: #333; --text: #eee; --dim: #999; --accent: #f0b429; --bad: #e5534b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, sans-serif; padding: 0 16px 120px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; }
+  h2 { font-size: 16px; margin: 28px 0 4px; }
+  .dim, header span { color: var(--dim); }
+  p.dim { margin: 0 0 10px; max-width: 70ch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .faces { display: flex; flex-wrap: wrap; gap: 4px; }
+  .face { width: 72px; height: 72px; border-radius: 8px; overflow: hidden; position: relative; cursor: pointer; border: 2px solid transparent; padding: 0; background: #000; }
+  .face img { width: 100%; height: 100%; display: block; }
+  .face.auto { border-style: dashed; border-color: #666; }
+  .face.off { opacity: .25; }
+  .face.on { border-color: var(--accent); }
+  .person .face:hover::after { content: "✕ ikke"; position: absolute; inset: auto 0 0 0; background: rgba(0,0,0,.75); color: #fff; font-size: 11px; text-align: center; }
+  input[type=text] { background: #000; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; width: 180px; }
+  button.b { background: #2c2c2e; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button.b:hover { border-color: #666; }
+  button.b.go { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
+  button.b.link { background: none; border: none; color: var(--dim); text-decoration: underline; padding: 6px 2px; }
+  .name { font-weight: 600; font-size: 16px; }
+  .count { color: var(--accent); font-weight: 600; }
+  label { color: var(--dim); display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: #000; border-top: 1px solid var(--line); padding: 10px 16px; display: none; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #bar.show { display: flex; }
+  #error { color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hvem er hvem</h1>
+  <span id="totals"></span>
+  <span id="error"></span>
+</header>
+
+<h2>Personer</h2>
+<p class="dim">Tallet er antall bilder personen er med på. Stiplet ramme = skriptet mener det er samme person; klikk et ansikt som ikke hører hjemme for å ta det ut.</p>
+<div id="people"></div>
+
+<h2>Hvem er dette?</h2>
+<p class="dim">Grupper av ansikter som ligner. Klikk bort ansikter som ikke hører til, skriv navn og trykk Enter. Samme navn på flere grupper slår dem sammen. Fornavn eller kallenavn holder: navnet vises på nettsiden.</p>
+<div id="groups"></div>
+<button class="b" id="more" hidden>Vis flere grupper</button>
+
+<h2>Enkeltansikter</h2>
+<p class="dim">Ansikter som ikke ligner noen andre. Velg ett eller flere og gi dem navn nederst, eller la dem ligge.</p>
+<div id="singles" class="faces"></div>
+<button class="b" id="moreSingles" hidden>Vis flere</button>
+
+<div id="bar">
+  <span id="picked"></span>
+  <input type="text" id="barName" list="names" placeholder="Navn">
+  <button class="b go" id="barSave">Gi navn</button>
+  <button class="b" id="barIgnore">Ikke interessant</button>
+  <button class="b link" id="barClear">Fjern valg</button>
+</div>
+<datalist id="names"></datalist>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+let state = null;
+let shownGroups = 40, shownSingles = 200;
+const picked = new Set();        // single faces chosen for the bottom bar
+const excluded = new Map();      // group key -> faces clicked away
+const expanded = new Set();      // people whose every face is shown
+
+async function send(action) {
+  $('error').textContent = '';
+  const response = await fetch('/api/state', action ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action),
+  } : {});
+  const body = await response.json();
+  if (!response.ok) { $('error').textContent = body.error || 'Noe gikk galt'; return; }
+  state = body;
+  render();
+}
+
+function face(id, className, onClick, title) {
+  const button = el('button', { className: 'face ' + className, title: title || '' },
+    el('img', { src: `/crop/${id}.jpg`, loading: 'lazy', alt: '' }));
+  button.onclick = onClick;
+  return button;
+}
+
+function renderPeople() {
+  const box = $('people');
+  box.replaceChildren();
+  if (!state.people.length) box.append(el('p', { className: 'dim' }, 'Ingen ennå. Gi navn til gruppene under.'));
+  for (const person of state.people) {
+    const all = expanded.has(person.name);
+    const faces = all ? person.faces : person.faces.slice(0, 24);
+    const rename = el('button', { className: 'b link' }, 'Endre navn');
+    rename.onclick = () => {
+      const name = prompt('Nytt navn (et navn som finnes slår dem sammen):', person.name);
+      if (name && name.trim() && name.trim() !== person.name) send({ action: 'person', name: person.name, rename: name });
+    };
+    const forget = el('button', { className: 'b link' }, 'Glem');
+    forget.onclick = () => { if (confirm(`Glemme ${person.name}? Ansiktene går tilbake til gruppene.`)) send({ action: 'person', name: person.name, delete: true }); };
+    const flag = (key, text) => {
+      const input = el('input', { type: 'checkbox', checked: person[key] });
+      input.onchange = () => send({ action: 'person', name: person.name, [key]: input.checked });
+      return el('label', {}, input, text);
+    };
+    const strip = el('div', { className: 'faces' }, ...faces.map((f) =>
+      face(f.id, f.auto ? 'auto' : '', () => send({ action: 'reject', faces: [f.id], name: person.name }), `Ikke ${person.name}`)));
+    if (!all && person.faces.length > faces.length) {
+      const more = el('button', { className: 'b link' }, `+ ${person.faces.length - faces.length} til`);
+      more.onclick = () => { expanded.add(person.name); render(); };
+      strip.append(more);
+    }
+    const unsure = person.faces.filter((f) => f.auto).map((f) => f.id);
+    const confirmAll = el('button', { className: 'b link', hidden: !unsure.length }, `Bekreft ${unsure.length} stiplede`);
+    confirmAll.onclick = () => send({ action: 'name', faces: unsure, name: person.name });
+    box.append(el('div', { className: 'card person' },
+      el('div', { className: 'row' },
+        el('span', { className: 'name' }, person.name),
+        el('span', { className: 'count' }, `${person.count} bilder`),
+        flag('me', 'Dette er meg'), flag('hidden', 'Skjul på nettsiden'),
+        confirmAll, rename, forget),
+      strip));
+  }
+}
+
+function renderGroups() {
+  const box = $('groups');
+  box.replaceChildren();
+  const groups = state.groups.filter((g) => g.faces.length > 1);
+  if (!groups.length) box.append(el('p', { className: 'dim' }, 'Ingen grupper igjen.'));
+  for (const group of groups.slice(0, shownGroups)) {
+    const key = group.faces[0];
+    const off = excluded.get(key) || new Set();
+    const chosen = () => group.faces.filter((id) => !off.has(id));
+    const input = el('input', { type: 'text', placeholder: 'Navn', autocomplete: 'off' });
+    input.setAttribute('list', 'names');
+    const save = (name) => { if (name.trim() && chosen().length) { excluded.delete(key); send({ action: 'name', faces: chosen(), name }); } };
+    input.onkeydown = (event) => { if (event.key === 'Enter') save(input.value); };
+    const ok = el('button', { className: 'b go' }, 'Lagre');
+    ok.onclick = () => save(input.value);
+    const ignore = el('button', { className: 'b' }, 'Ikke interessant');
+    ignore.title = 'Fremmede, plakater, feiltreff. Vises ikke igjen.';
+    ignore.onclick = () => { excluded.delete(key); send({ action: 'ignore', faces: chosen() }); };
+    const row = el('div', { className: 'row' }, input, ok);
+    if (group.hint) {
+      const yes = el('button', { className: 'b' }, `Er dette ${group.hint}?`);
+      yes.onclick = () => save(group.hint);
+      const no = el('button', { className: 'b link' }, 'Nei');
+      no.onclick = () => send({ action: 'reject', faces: group.faces, name: group.hint });
+      row.append(yes, no);
+    }
+    row.append(ignore, el('span', { className: 'dim' }, `${group.faces.length} ansikter`));
+    const strip = el('div', { className: 'faces' }, ...group.faces.map((id) => {
+      const button = face(id, off.has(id) ? 'off' : '', () => {
+        off.has(id) ? off.delete(id) : off.add(id);
+        excluded.set(key, off);
+        button.classList.toggle('off');
+      }, 'Klikk for å ta ut av gruppen');
+      return button;
+    }));
+    box.append(el('div', { className: 'card' }, row, strip));
+  }
+  $('more').hidden = groups.length <= shownGroups;
+  $('more').textContent = `Vis flere grupper (${Math.max(0, groups.length - shownGroups)} til)`;
+}
+
+function renderSingles() {
+  const singles = state.groups.filter((g) => g.faces.length === 1).map((g) => g.faces[0]);
+  for (const id of [...picked]) if (!singles.includes(id)) picked.delete(id);
+  $('singles').replaceChildren(...singles.slice(0, shownSingles).map((id) => {
+    const button = face(id, picked.has(id) ? 'on' : '', () => {
+      picked.has(id) ? picked.delete(id) : picked.add(id);
+      button.classList.toggle('on');
+      renderBar();
+    });
+    return button;
+  }));
+  $('moreSingles').hidden = singles.length <= shownSingles;
+  renderBar();
+}
+
+function renderBar() {
+  $('bar').classList.toggle('show', picked.size > 0);
+  $('picked').textContent = `${picked.size} valgt`;
+}
+
+function render() {
+  const groups = state.groups.filter((g) => g.faces.length > 1).length;
+  $('totals').textContent = `${state.images} bilder · ${state.faces} ansikter · ${state.people.length} personer · ${groups} grupper uten navn`
+    + (state.ignored ? ` · ${state.ignored} ignorert` : '');
+  $('names').replaceChildren(...state.people.map((p) => el('option', { value: p.name })));
+  renderPeople();
+  renderGroups();
+  renderSingles();
+}
+
+$('more').onclick = () => { shownGroups += 40; renderGroups(); };
+$('moreSingles').onclick = () => { shownSingles += 200; renderSingles(); };
+$('barSave').onclick = () => { const name = $('barName').value; if (name.trim()) { send({ action: 'name', faces: [...picked], name }); picked.clear(); $('barName').value = ''; } };
+$('barName').onkeydown = (event) => { if (event.key === 'Enter') $('barSave').click(); };
+$('barIgnore').onclick = () => { send({ action: 'ignore', faces: [...picked] }); picked.clear(); };
+$('barClear').onclick = () => { picked.clear(); renderSingles(); };
+send();
+</script>
+</body>
+</html>
