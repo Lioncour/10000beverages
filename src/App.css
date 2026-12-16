@@ -252,10 +252,59 @@
   color: white;
 }
 
-.top-people-title {
+.top-people-head {
   grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 0 2px 2px;
+}
+
+.top-people-button {
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: none;
+  color: white;
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.top-people-button:hover {
+  background: white;
+  color: #1a1a1a;
+}
+
+/* The full list, over the page */
+.everyone {
+  position: relative;
+  width: min(1100px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 16px;
+  background: #1a1a1a;
+  color: white;
+}
+
+.everyone .top-people-title {
+  padding: 4px 50px 14px 2px;
+}
+
+.everyone-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.everyone .person-tile {
+  aspect-ratio: 1;
+}
+
+.top-people-title {
+  flex: 1;
   margin: 0;
-  padding: 2px 2px 4px;
   font-size: 0.85em;
   font-weight: normal;
   letter-spacing: 0.18em;

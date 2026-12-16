@@ -6,6 +6,28 @@ import { updateFavicon } from '../public/favicon'
 import './App.css'
 
 const TOP_PEOPLE = 8
+const OWNER = 'Anders' // whose beverages these are
+
+// A person's square: face, rank, name and the number of pictures
+function PersonTile({ person, rank, selected, onClick }: {
+  person: Person
+  rank: number
+  selected: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      className={`person-tile ${selected ? 'selected' : ''}`}
+      onClick={onClick}
+      title={selected ? 'Show all beverages' : `Show the ${person.count} with ${person.name}`}
+    >
+      <img src={`${import.meta.env.BASE_URL}${person.face}`} alt="" loading="lazy" />
+      <span className="person-rank">{rank}</span>
+      <span className="person-name">{person.name}</span>
+      <span className="person-count">{person.count}</span>
+    </button>
+  )
+}
 
 // DD.MM.YYYY → a number that sorts by date
 function dayNumber(date: string): number {
@@ -19,6 +41,7 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [selectedImage, setSelectedImage] = useState<Image | null>(null)
   const [selectedPerson, setSelectedPerson] = useState<string | null>(null)
+  const [showEveryone, setShowEveryone] = useState(false)
 
   useEffect(() => {
     fetchPeople().then(setPeople)
@@ -58,6 +81,7 @@ function App() {
   )
 
   const handleKeyPress = useCallback((e: KeyboardEvent) => {
+    if (e.key === 'Escape') setShowEveryone(false)
     if (!selectedImage) return
     const index = shown.findIndex(image => image.id === selectedImage.id)
     if (e.key === 'ArrowRight' && index !== -1 && index < shown.length - 1) {
@@ -88,25 +112,61 @@ function App() {
         </div>
         {/* Most drinks with: a framed panel at the top right, two rows of four */}
         {ranking.length > 0 && <div className="top-people">
-          <h2 className="top-people-title">Most drinks with</h2>
-          {ranking.slice(0, TOP_PEOPLE).map((p, index) => (
-            <button
-              key={p.name}
-              className={`person-tile ${p.name === selectedPerson ? 'selected' : ''}`}
-              onClick={() => setSelectedPerson(p.name === selectedPerson ? null : p.name)}
-              title={p.name === selectedPerson ? 'Show all beverages' : `Show the ${p.count} with ${p.name}`}
-            >
-              <img src={`${import.meta.env.BASE_URL}${p.face}`} alt="" />
-              <span className="person-rank">{index + 1}</span>
-              <span className="person-name">{p.name}</span>
-              <span className="person-count">{p.count}</span>
+          <div className="top-people-head">
+            <h2 className="top-people-title">Most drinks with</h2>
+            {person && (
+              <button className="top-people-button" onClick={() => setSelectedPerson(null)}>
+                &times; {person.name}
+              </button>
+            )}
+            <button className="top-people-button" onClick={() => setShowEveryone(true)}>
+              See everyone who drinks with {OWNER} ({ranking.length})
             </button>
+          </div>
+          {ranking.slice(0, TOP_PEOPLE).map((p, index) => (
+            <PersonTile
+              key={p.name}
+              person={p}
+              rank={index + 1}
+              selected={p.name === selectedPerson}
+              onClick={() => setSelectedPerson(p.name === selectedPerson ? null : p.name)}
+            />
           ))}
         </div>}
         {shown.map(image => (
           <ImageItem key={image.id} image={image} onClick={setSelectedImage} />
         ))}
       </div>
+
+      {showEveryone && (
+        <div className="modal" onClick={() => setShowEveryone(false)}>
+          <div className="everyone" onClick={e => e.stopPropagation()}>
+            <button
+              className="modal-close-button"
+              onClick={() => setShowEveryone(false)}
+              aria-label="Close"
+            >
+              &times;
+            </button>
+            <h2 className="top-people-title">Everyone who drinks with {OWNER}</h2>
+            <div className="everyone-grid">
+              {ranking.map((p, index) => (
+                <PersonTile
+                  key={p.name}
+                  person={p}
+                  rank={index + 1}
+                  selected={p.name === selectedPerson}
+                  onClick={() => {
+                    setSelectedPerson(p.name)
+                    setShowEveryone(false)
+                    window.scrollTo({ top: 0 })
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {selectedImage && (
         <div className="modal" onClick={() => setSelectedImage(null)}>
