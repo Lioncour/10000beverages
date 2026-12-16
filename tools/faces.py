@@ -63,6 +63,8 @@ T_GROUP = 0.40         # average similarity inside a group of unnamed faces
 TOP_K = 3              # a face is compared with a person's K most similar named faces
 T_MAYBE = 0.36        # below T_AUTO: only a suggestion you answer yes or no to
 MARGIN = 0.06         # ... and this much more like that person than like anyone else
+SAME = 0.5            # two named people this alike are asked about: one person?
+SMALL = 60            # px: a single face smaller than this is rarely worth naming
 HINT = 0.5             # centre-to-centre similarity to ask "is this X?"
 IGNORE = "__ignore__"
 PORT = 8765
@@ -120,6 +122,8 @@ def load_labels():
     labels.setdefault("faces", {})    # face id -> name, or IGNORE
     labels.setdefault("not", {})      # face id -> names it is not
     labels.setdefault("people", {})   # name -> {"me": bool, "hidden": bool}
+    labels.setdefault("distinct", []) # [name, name]: looked at, two different people
+    labels.setdefault("sure", [])     # face ids looked at and confirmed as named
     return labels
 
 
@@ -368,9 +372,80 @@ def state(db, emb, labels) -> dict:
         return name if score >= HINT and name not in wrong else None
 
     return {"people": rows,
+            "checks": checks(faces, unit, people, labels),
+            "small": [faces[g[0]]["id"] for g in groups if len(g) == 1 and faces[g[0]]["px"] < SMALL],
             "groups": [{"faces": [faces[i]["id"] for i in g], "hint": hint(g)} for g in groups],
             "suggestions": [{"face": faces[i]["id"], "name": name, "like": faces[j]["id"]} for i, name, j, _ in maybe],
             "images": len(db["images"]), "faces": len(faces), "ignored": ignored}
+
+
+def checks(faces, unit, people, labels) -> dict:
+    """Things in the naming that look wrong, for a human to settle."""
+    named = {name: [i for i, auto in members if not auto] for name, members in people.items()}
+    named = {name: members for name, members in named.items() if members}
+    names = list(named)
+    show = lambda indices: [faces[i]["id"] for i in sorted(indices, key=lambda i: -faces[i]["score"] * faces[i]["px"])]
+
+    # Two names for one person?
+    same = []
+    if len(names) > 1:
+        centres = np.stack([unit[named[n]].mean(axis=0) for n in names])
+        centres /= np.maximum(np.linalg.norm(centres, axis=1, keepdims=True), 1e-9)
+        alike = centres @ centres.T
+        settled = {frozenset(pair) for pair in labels["distinct"]}
+        for a in range(len(names)):
+            for b in range(a + 1, len(names)):
+                if alike[a, b] >= SAME and frozenset((names[a], names[b])) not in settled:
+                    same.append((float(alike[a, b]), names[a], names[b]))
+        same.sort(reverse=True)
+
+    # One person twice in a picture: one of the faces is somebody else.
+    twice = []
+    for name, members in named.items():
+        by_picture: dict[str, list] = {}
+        for i in members:
+            by_picture.setdefault(faces[i]["image"], []).append(i)
+        twice += [{"name": name, "faces": show(group)} for group in by_picture.values() if len(group) > 1]
+
+    # A named face that looks more like someone else, or little like its own person.
+    doubtful = []
+    sure = set(labels["sure"])
+    everyone = [i for members in named.values() for i in members]
+    if len(names) > 1 and everyone:
+        owner = [name for name, members in named.items() for _ in members]
+        score = np.empty((len(everyone), len(names)), np.float32)
+        nearest = np.empty((len(everyone), len(names)), np.int64)
+        for column, name in enumerate(names):
+            similar = unit[everyone] @ unit[named[name]].T
+            ranked = np.sort(similar, axis=1)
+            k = min(TOP_K, similar.shape[1])
+            score[:, column] = ranked[:, -k:].mean(axis=1)
+            # Against its own person a face is not compared with itself.
+            own = [row for row, who in enumerate(owner) if who == name]
+            if len(own) > 1:
+                rest = similar[own].copy()
+                rest[np.arange(len(own)), np.arange(len(own))] = -1
+                k = min(TOP_K, len(own) - 1)
+                score[own, column] = np.sort(rest, axis=1)[:, -k:].mean(axis=1)
+                similar[own] = rest
+            nearest[:, column] = similar.argmax(axis=1)
+        for row, i in enumerate(everyone):
+            mine = names.index(owner[row])
+            if len(named[owner[row]]) < 3 or faces[i]["id"] in sure:
+                continue
+            others = score[row].copy()
+            others[mine] = -1
+            other = int(others.argmax())
+            if score[row, mine] < 0.30 or others[other] > score[row, mine] + 0.05:
+                doubtful.append({"face": faces[i]["id"], "name": owner[row],
+                                 "like": faces[named[owner[row]][nearest[row, mine]]]["id"],
+                                 "other": names[other],
+                                 "otherLike": faces[named[names[other]][nearest[row, other]]]["id"],
+                                 "gap": float(others[other] - score[row, mine])})
+        doubtful.sort(key=lambda d: -d["gap"])
+
+    return {"same": [{"a": a, "b": b, "facesA": show(named[a])[:4], "facesB": show(named[b])[:4]} for _, a, b in same[:20]],
+            "twice": twice, "doubtful": doubtful[:40]}
 
 
 def apply(labels, action: dict) -> None:
@@ -400,6 +475,12 @@ def apply(labels, action: dict) -> None:
             wrong = labels["not"].setdefault(fid, [])
             if name not in wrong:
                 wrong.append(name)
+    elif kind == "distinct":         # these two names are two people
+        pair = sorted((name, " ".join(str(action.get("other", "")).split())[:60]))
+        if pair not in labels["distinct"]:
+            labels["distinct"].append(pair)
+    elif kind == "sure":             # this face is named correctly
+        labels["sure"] = sorted(set(labels["sure"]) | set(ids))
     elif kind == "person":
         if name not in labels["people"]:
             raise ValueError("no such person")

@@ -10,7 +10,7 @@
   body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, sans-serif; padding: 0 16px 120px; }
   header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
   h1 { font-size: 18px; margin: 0; }
-  h2 { font-size: 16px; margin: 28px 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 4px; scroll-margin-top: 60px; }
   .dim, header span { color: var(--dim); }
   p.dim { margin: 0 0 10px; max-width: 70ch; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
@@ -36,6 +36,17 @@
   .maybe .pair img { width: 50%; aspect-ratio: 1; border-radius: 6px; display: block; }
   .maybe .who { font-weight: 600; margin-bottom: 6px; }
   .maybe .row { margin: 0; }
+  .tasks { margin: 6px 0 0; padding-left: 22px; }
+  .tasks li { margin: 3px 0; }
+  .tasks li.done { color: var(--dim); }
+  .tasks a { color: var(--text); }
+  .tasks b { color: var(--accent); }
+  .check { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; }
+  .check .card { margin: 0; }
+  .check .side { display: flex; gap: 4px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+  .check .side img { width: 64px; height: 64px; border-radius: 6px; }
+  .check .side span { min-width: 70px; font-weight: 600; }
+  .check img.big { width: 96px; height: 96px; outline: 2px solid var(--accent); }
   #bar { position: fixed; left: 0; right: 0; bottom: 0; background: #000; border-top: 1px solid var(--line); padding: 10px 16px; display: none; gap: 10px; align-items: center; flex-wrap: wrap; }
   #bar.show { display: flex; }
   #error { color: var(--bad); }
@@ -48,7 +59,12 @@
   <span id="error"></span>
 </header>
 
-<h2>Personer</h2>
+<h2>Oppgaver</h2>
+<ol id="tasks" class="tasks"></ol>
+
+<div id="checks"></div>
+
+<h2 id="peopleTitle">Personer</h2>
 <p class="dim">Tallet er antall bilder personen er med på. Stiplet ramme = skriptet mener det er samme person; klikk et ansikt som ikke hører hjemme for å ta det ut.</p>
 <div id="people"></div>
 
@@ -57,13 +73,14 @@
 <div id="maybe" class="maybe"></div>
 <button class="b" id="moreMaybe" hidden>Vis flere forslag</button>
 
-<h2>Hvem er dette?</h2>
+<h2 id="groupsTitle">Hvem er dette?</h2>
 <p class="dim">Grupper av ansikter som ligner. Klikk bort ansikter som ikke hører til, skriv navn og trykk Enter. Samme navn på flere grupper slår dem sammen. Fornavn eller kallenavn holder: navnet vises på nettsiden.</p>
 <div id="groups"></div>
 <button class="b" id="more" hidden>Vis flere grupper</button>
 
-<h2>Enkeltansikter</h2>
+<h2 id="singlesTitle">Enkeltansikter</h2>
 <p class="dim">Ansikter som ikke ligner noen andre. Velg ett eller flere og gi dem navn nederst, eller la dem ligge.</p>
+<p><button class="b" id="ignoreSmall" hidden></button></p>
 <div id="singles" class="faces"></div>
 <button class="b" id="moreSingles" hidden>Vis flere</button>
 
@@ -187,6 +204,60 @@ function renderGroups() {
   $('more').textContent = `Vis flere grupper (${Math.max(0, groups.length - shownGroups)} til)`;
 }
 
+const img = (id, className = '') => el('img', { src: `/crop/${id}.jpg`, loading: 'lazy', alt: '', className });
+const button = (text, onClick, className = 'b') => { const b = el('button', { className }, text); b.onclick = onClick; return b; };
+
+function renderChecks() {
+  const c = state.checks;
+  const box = $('checks');
+  box.replaceChildren();
+  const section = (id, title, help, cards) => {
+    if (!cards.length) return;
+    box.append(el('h2', { id }, `${title} (${cards.length})`), el('p', { className: 'dim' }, help), el('div', { className: 'check' }, ...cards));
+  };
+  section('same', 'Samme person?', 'To navn som ligner veldig på hverandre. Slå sammen hvis det er én person, ellers si at det er to.',
+    c.same.map((pair) => el('div', { className: 'card' },
+      el('div', { className: 'side' }, el('span', {}, pair.a), ...pair.facesA.map((id) => img(id))),
+      el('div', { className: 'side' }, el('span', {}, pair.b), ...pair.facesB.map((id) => img(id))),
+      el('div', { className: 'row' },
+        button(`Alle er ${pair.a}`, () => send({ action: 'person', name: pair.b, rename: pair.a }), 'b go'),
+        button(`Alle er ${pair.b}`, () => send({ action: 'person', name: pair.a, rename: pair.b }), 'b go'),
+        button('To personer', () => send({ action: 'distinct', name: pair.a, other: pair.b }))))));
+  section('twice', 'To ganger i samme bilde', 'Samme navn står på flere ansikter i ett bilde, så ett av dem er noen andre. Klikk på det som er feil.',
+    c.twice.map((t) => el('div', { className: 'card' },
+      el('div', { className: 'side' }, el('span', {}, t.name)),
+      el('div', { className: 'faces person' }, ...t.faces.map((id) =>
+        face(id, '', () => send({ action: 'reject', faces: [id], name: t.name }), `Ikke ${t.name}`))))));
+  section('doubtful', 'Tvilsomme', 'Ansiktet med gul ramme har fått navnet til venstre, men ligner mer på personen til høyre (eller lite på sin egen).',
+    c.doubtful.map((d) => el('div', { className: 'card' },
+      el('div', { className: 'side' }, img(d.like), img(d.face, 'big'), img(d.otherLike)),
+      el('div', { className: 'row' },
+        button(`Riktig: ${d.name}`, () => send({ action: 'sure', faces: [d.face] }), 'b go'),
+        button(`Det er ${d.other}`, () => send({ action: 'name', faces: [d.face], name: d.other })),
+        button('Ingen av dem', () => send({ action: 'reject', faces: [d.face], name: d.name }))))));
+}
+
+function renderTasks() {
+  const c = state.checks;
+  const dashed = state.people.reduce((n, p) => n + p.faces.filter((f) => f.auto).length, 0);
+  const groups = state.groups.filter((g) => g.faces.length > 1);
+  const hinted = groups.filter((g) => g.hint).length;
+  const singles = state.groups.length - groups.length;
+  const rows = [
+    [c.same.length, 'same', 'Samme person?', 'navnepar som ligner: slå sammen eller si at det er to'],
+    [c.twice.length, 'twice', 'To ganger i samme bilde', 'sikker feil: klikk bort det gale ansiktet'],
+    [c.doubtful.length, 'doubtful', 'Tvilsomme ansikter', 'navngitte ansikter som ligner mer på en annen'],
+    [dashed, 'peopleTitle', 'Stiplede ansikter', 'plassert av skriptet: se over og trykk «Bekreft … stiplede» per person'],
+    [state.suggestions.length, 'maybeTitle', 'Forslag', 'svar Ja eller Nei'],
+    [groups.length, 'groupsTitle', 'Grupper uten navn', `gi navn eller «Ikke interessant»${hinted ? `; ${hinted} har et forslag` : ''}`],
+    [singles, 'singlesTitle', 'Enkeltansikter', `valgfritt; ${state.small.length} er så små at de kan ryddes bort med én knapp`],
+  ];
+  $('tasks').replaceChildren(...rows.map(([n, id, title, text]) => {
+    const link = el('a', { href: '#' + id }, title);
+    return el('li', { className: n ? '' : 'done' }, n ? el('b', {}, `${n} `) : '✓ ', link, el('span', { className: 'dim' }, ` – ${text}`));
+  }));
+}
+
 function renderMaybe() {
   const list = state.suggestions || [];
   $('maybeTitle').textContent = `Forslag (${list.length})`;
@@ -218,6 +289,8 @@ function renderSingles() {
     return button;
   }));
   $('moreSingles').hidden = singles.length <= shownSingles;
+  $('ignoreSmall').hidden = !state.small.length;
+  $('ignoreSmall').textContent = `Marker de ${state.small.length} minste som ikke interessante`;
   renderBar();
 }
 
@@ -231,6 +304,8 @@ function render() {
   $('totals').textContent = `${state.images} bilder · ${state.faces} ansikter · ${state.people.length} personer · ${groups} grupper uten navn`
     + (state.ignored ? ` · ${state.ignored} ignorert` : '');
   $('names').replaceChildren(...state.people.map((p) => el('option', { value: p.name })));
+  renderTasks();
+  renderChecks();
   renderPeople();
   renderMaybe();
   renderGroups();
@@ -238,6 +313,7 @@ function render() {
 }
 
 $('moreMaybe').onclick = () => { shownMaybe += 48; renderMaybe(); };
+$('ignoreSmall').onclick = () => { if (confirm(`Skjule ${state.small.length} små enkeltansikter? De vises ikke igjen.`)) send({ action: 'ignore', faces: state.small }); };
 $('more').onclick = () => { shownGroups += 40; renderGroups(); };
 $('moreSingles').onclick = () => { shownSingles += 200; renderSingles(); };
 $('barSave').onclick = () => { const name = $('barName').value; if (name.trim()) { send({ action: 'name', faces: [...picked], name }); picked.clear(); $('barName').value = ''; } };
