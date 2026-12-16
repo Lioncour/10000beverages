@@ -61,6 +61,8 @@ CROP_SIZE = 160
 T_AUTO = 0.45          # cosine similarity to put a new face with a named person
 T_GROUP = 0.40         # average similarity inside a group of unnamed faces
 TOP_K = 3              # a face is compared with a person's K most similar named faces
+T_MAYBE = 0.36        # below T_AUTO: only a suggestion you answer yes or no to
+MARGIN = 0.06         # ... and this much more like that person than like anyone else
 HINT = 0.5             # centre-to-centre similarity to ask "is this X?"
 IGNORE = "__ignore__"
 PORT = 8765
@@ -266,8 +268,10 @@ def scan(args) -> None:
 
 def arrange(db, emb, labels):
     """Sort every face: people (named by you, plus new faces that look like them) and
-    groups of unnamed faces that look alike. Returns (people, groups, ignored):
-    people is name -> [(face index, automatic)], groups is a list of index lists."""
+    groups of unnamed faces that look alike. Returns (people, groups, ignored, maybe):
+    people is name -> [(face index, automatic)], groups is a list of index lists, and
+    maybe lists (face index, name, index of that person's most similar named face,
+    score) for faces that resemble someone but not surely enough to be counted."""
     faces = db["faces"]
     unit = emb / np.maximum(np.linalg.norm(emb, axis=1, keepdims=True), 1e-9)
     named = labels["faces"]
@@ -282,7 +286,7 @@ def arrange(db, emb, labels):
         else:
             free.append(i)
 
-    rest = free
+    rest, maybe = free, []
     if people and free:
         names = list(people)
         scores = np.empty((len(free), len(names)), np.float32)
@@ -290,17 +294,30 @@ def arrange(db, emb, labels):
             similar = unit[free] @ unit[[i for i, _ in people[name]]].T
             k = min(TOP_K, similar.shape[1])
             scores[:, column] = np.sort(similar, axis=1)[:, -k:].mean(axis=1)
+        # Nobody is in one picture twice: a face is not X when X is already named there.
+        pictures = [{faces[i]["image"] for i, _ in people[name]} for name in names]
         for row, i in enumerate(free):
             for name in labels["not"].get(faces[i]["id"], []):
                 if name in names:
                     scores[row, names.index(name)] = -1
+            for column, named_in in enumerate(pictures):
+                if faces[i]["image"] in named_in:
+                    scores[row, column] = -1
         best = scores.argmax(axis=1)
+        ranked = np.sort(scores, axis=1)
+        named_faces = {name: [i for i, _ in members] for name, members in people.items()}
         rest = []
         for row, i in enumerate(free):
-            if scores[row, best[row]] >= T_AUTO:
-                people[names[best[row]]].append((i, True))
-            else:
-                rest.append(i)
+            name, score = names[best[row]], float(scores[row, best[row]])
+            if score >= T_AUTO:
+                people[name].append((i, True))
+                continue
+            rest.append(i)
+            margin = score - float(ranked[row, -2]) if len(names) > 1 else score
+            if score >= T_MAYBE and margin >= MARGIN:
+                theirs = named_faces[name]
+                maybe.append((i, name, theirs[int(np.argmax(unit[i] @ unit[theirs].T))], score))
+        maybe.sort(key=lambda m: -m[3])
 
     if len(rest) > 1:
         cluster = fcluster(linkage(unit[rest], "average", "cosine"), 1 - T_GROUP, "distance")
@@ -314,7 +331,7 @@ def arrange(db, emb, labels):
     for group in groups:
         group.sort(key=quality)
     groups.sort(key=lambda g: (-len({faces[i]["image"] for i in g}), faces[g[0]]["id"]))
-    return people, groups, ignored
+    return people, groups, ignored, maybe
 
 
 def drinks(faces, members) -> int:
@@ -323,7 +340,7 @@ def drinks(faces, members) -> int:
 
 def state(db, emb, labels) -> dict:
     faces = db["faces"]
-    people, groups, ignored = arrange(db, emb, labels)
+    people, groups, ignored, maybe = arrange(db, emb, labels)
     for name in labels["people"]:
         people.setdefault(name, [])
     rows = []
@@ -352,6 +369,7 @@ def state(db, emb, labels) -> dict:
 
     return {"people": rows,
             "groups": [{"faces": [faces[i]["id"] for i in g], "hint": hint(g)} for g in groups],
+            "suggestions": [{"face": faces[i]["id"], "name": name, "like": faces[j]["id"]} for i, name, j, _ in maybe],
             "images": len(db["images"]), "faces": len(faces), "ignored": ignored}
 
 
@@ -490,7 +508,7 @@ def export(args) -> None:
     db, emb = load_db()
     labels = load_labels()
     faces = db["faces"]
-    people, groups, _ = arrange(db, emb, labels)
+    people, groups, _, _ = arrange(db, emb, labels)
     out = PUBLIC / "people"
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)

@@ -30,6 +30,12 @@
   .name { font-weight: 600; font-size: 16px; }
   .count { color: var(--accent); font-weight: 600; }
   label { color: var(--dim); display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+  .maybe { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .maybe .card { margin: 0; padding: 8px; }
+  .maybe .pair { display: flex; gap: 4px; margin-bottom: 6px; }
+  .maybe .pair img { width: 50%; aspect-ratio: 1; border-radius: 6px; display: block; }
+  .maybe .who { font-weight: 600; margin-bottom: 6px; }
+  .maybe .row { margin: 0; }
   #bar { position: fixed; left: 0; right: 0; bottom: 0; background: #000; border-top: 1px solid var(--line); padding: 10px 16px; display: none; gap: 10px; align-items: center; flex-wrap: wrap; }
   #bar.show { display: flex; }
   #error { color: var(--bad); }
@@ -45,6 +51,11 @@
 <h2>Personer</h2>
 <p class="dim">Tallet er antall bilder personen er med på. Stiplet ramme = skriptet mener det er samme person; klikk et ansikt som ikke hører hjemme for å ta det ut.</p>
 <div id="people"></div>
+
+<h2 id="maybeTitle">Forslag</h2>
+<p class="dim" id="maybeHelp">Ansikter som ligner på noen du har navngitt, men ikke sikkert nok til å telles. Venstre bilde er det nye, høyre er personen. Svar Ja eller Nei.</p>
+<div id="maybe" class="maybe"></div>
+<button class="b" id="moreMaybe" hidden>Vis flere forslag</button>
 
 <h2>Hvem er dette?</h2>
 <p class="dim">Grupper av ansikter som ligner. Klikk bort ansikter som ikke hører til, skriv navn og trykk Enter. Samme navn på flere grupper slår dem sammen. Fornavn eller kallenavn holder: navnet vises på nettsiden.</p>
@@ -73,7 +84,7 @@ const el = (tag, props = {}, ...children) => {
   return node;
 };
 let state = null;
-let shownGroups = 40, shownSingles = 200;
+let shownGroups = 40, shownSingles = 200, shownMaybe = 24;
 const picked = new Set();        // single faces chosen for the bottom bar
 const excluded = new Map();      // group key -> faces clicked away
 const expanded = new Set();      // people whose every face is shown
@@ -176,6 +187,25 @@ function renderGroups() {
   $('more').textContent = `Vis flere grupper (${Math.max(0, groups.length - shownGroups)} til)`;
 }
 
+function renderMaybe() {
+  const list = state.suggestions || [];
+  $('maybeTitle').textContent = `Forslag (${list.length})`;
+  $('maybeHelp').hidden = !list.length;
+  $('maybe').replaceChildren(...list.slice(0, shownMaybe).map((s) => {
+    const yes = el('button', { className: 'b go' }, 'Ja');
+    yes.onclick = () => send({ action: 'name', faces: [s.face], name: s.name });
+    const no = el('button', { className: 'b' }, 'Nei');
+    no.onclick = () => send({ action: 'reject', faces: [s.face], name: s.name });
+    return el('div', { className: 'card' },
+      el('div', { className: 'pair' },
+        el('img', { src: `/crop/${s.face}.jpg`, loading: 'lazy', alt: '' }),
+        el('img', { src: `/crop/${s.like}.jpg`, loading: 'lazy', alt: '' })),
+      el('div', { className: 'who' }, `${s.name}?`),
+      el('div', { className: 'row' }, yes, no));
+  }));
+  $('moreMaybe').hidden = list.length <= shownMaybe;
+}
+
 function renderSingles() {
   const singles = state.groups.filter((g) => g.faces.length === 1).map((g) => g.faces[0]);
   for (const id of [...picked]) if (!singles.includes(id)) picked.delete(id);
@@ -202,10 +232,12 @@ function render() {
     + (state.ignored ? ` · ${state.ignored} ignorert` : '');
   $('names').replaceChildren(...state.people.map((p) => el('option', { value: p.name })));
   renderPeople();
+  renderMaybe();
   renderGroups();
   renderSingles();
 }
 
+$('moreMaybe').onclick = () => { shownMaybe += 48; renderMaybe(); };
 $('more').onclick = () => { shownGroups += 40; renderGroups(); };
 $('moreSingles').onclick = () => { shownSingles += 200; renderSingles(); };
 $('barSave').onclick = () => { const name = $('barName').value; if (name.trim()) { send({ action: 'name', faces: [...picked], name }); picked.clear(); $('barName').value = ''; } };
